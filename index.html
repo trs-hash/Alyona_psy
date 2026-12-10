@@ -31,13 +31,15 @@ h1,h2,h3,.display{font-family:'Fraunces',serif;font-weight:400;letter-spacing:-.
 
 /* announcement (top, in flow) */
 .ann{background:var(--forest);color:#eaf0ec}
-.ann a{display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap;text-align:center;
+.ann a,.ann .bar{display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap;text-align:center;
   color:#eaf0ec;text-decoration:none;padding:11px 20px;font-size:.85rem;letter-spacing:.01em;transition:background .2s}
+.ann.pending{visibility:hidden}
+.ann>*+*{border-top:1px solid rgba(158,197,176,.22)}
 .ann a:hover{background:var(--forest-soft)}
 .ann .pip{width:6px;height:6px;border-radius:50%;background:#9ec5b0;flex:0 0 auto;animation:blink 2.4s ease-in-out infinite}
 @keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
 .ann .arr{text-decoration:underline;text-underline-offset:3px}
-@media(max-width:560px){.ann .arr{display:none}}
+@media(max-width:560px){.ann .arr{display:none}.ann a.reg .arr{display:inline}}
 
 /* nav */
 nav{position:sticky;top:0;z-index:60;background:rgba(247,244,239,.85);backdrop-filter:blur(12px);border-bottom:1px solid transparent;transition:border-color .3s,background .3s}
@@ -157,6 +159,9 @@ nav .n-cta:hover{opacity:.6}
 .o-reg{font-size:.9rem;color:var(--forest);background:#eaf0ec;padding:10px 22px;border-radius:100px;text-decoration:none;white-space:nowrap;transition:transform .25s,background .25s}
 .o-reg:hover{background:#fff;transform:translateY(-2px)}
 .o-status{font-size:.84rem;color:#cfe0d6;border:1px solid rgba(158,197,176,.4);padding:8px 16px;border-radius:100px;white-space:nowrap}
+.season-list li.done .o-nm{color:rgba(243,247,244,.78)}
+.o-done{color:#9ec5b0;border-color:rgba(158,197,176,.28)}
+.o-done::before{content:'✓ '}
 .season-contact{display:flex;flex-wrap:wrap;gap:16px;align-items:center;margin-top:4px}
 .season-contact .txt{font-size:.92rem;color:rgba(232,239,233,.82)}
 .season-contact a{color:#f3f7f4;text-decoration:underline;text-underline-offset:3px;font-size:.95rem}
@@ -187,7 +192,7 @@ footer .f-soc a:hover{color:var(--forest)}
 </head>
 <body>
 
-<div class="ann" id="top">
+<div class="ann pending" id="top">
   <a href="#season">
     <span class="pip"></span>
     <span>Відкрито набір на групову супервізію — сезон 2026/2027</span>
@@ -418,32 +423,67 @@ const io = new IntersectionObserver((es) => {
 }, {threshold:.12, rootMargin:'0px 0px -40px 0px'});
 document.querySelectorAll('.reveal').forEach(el => io.observe(el));
 
-// dynamic events
+// набори (events.json) і анонси (announcements.json).
+// Анонс: зверху смуга, у списку — подія з попереднім записом; після дати
+// (або кнопкою в боті) — «Завершено» під актуальними, а не зникає.
 (async function(){
   const list = document.getElementById('events-list');
+  const top = document.getElementById('top');
   const TG = 'https://t.me/olena.maksymiak';
-  const render = (events) => {
-    const active = events.filter(e => e.active !== false);
-    if(!active.length){ list.innerHTML = '<li><div class="o-nm" style="opacity:.7">Наразі активних наборів немає. Слідкуйте за оновленнями.</div></li>'; return; }
-    list.innerHTML = active.map(e => {
-      const action = e.link
-        ? `<a class="o-reg" href="${e.link}" target="_blank" rel="noopener">${e.btn||'Реєстрація'}</a>`
-        : e.status ? `<span class="o-status">${e.status}</span>`
-        : `<a class="o-reg" href="${TG}" target="_blank" rel="noopener">Записатися</a>`;
-      return `<li><div><div class="o-nm">${e.name}</div><div class="o-mt">${e.meta||''}</div></div>${action}</li>`;
-    }).join('');
-  };
-  try{
-    const r = await fetch('events.json?v=' + Date.now());
-    if(!r.ok) throw 0;
-    render(await r.json());
-  }catch{
-    render([
+  const showTop = () => top.classList.remove('pending');
+  setTimeout(showTop, 2500);
+  const MONTHS = ['січня','лютого','березня','квітня','травня','червня','липня','серпня','вересня','жовтня','листопада','грудня'];
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const url = u => /^(https?:\/\/|#)/i.test(u || '') ? u : '';
+  const d = new Date();
+  const today = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const fmt = iso => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); return m ? `${+m[3]} ${MONTHS[+m[2] - 1]} ${m[1]}` : ''; };
+  const isPast = a => a.state === 'done' || (!!a.date && a.date < today);
+  const load = async f => { const r = await fetch(f + '?v=' + Date.now()); if(!r.ok) throw 0; return r.json(); };
+  const [evR, anR] = await Promise.allSettled([load('events.json'), load('announcements.json')]);
+  const events = evR.status === 'fulfilled' && Array.isArray(evR.value) ? evR.value : [
       {active:true,name:'Групова супервізія',meta:'Вересень 2026 — червень 2027 · раз на місяць · 3 години',link:'https://docs.google.com/forms/d/1B_rjUWFZkG2q8kW4T7-vLFjuO873krMOQobRen9TppU/viewform',btn:'Реєстрація'},
       {active:true,name:'Індивідуальна супервізія',meta:'Гнучкий графік · онлайн / офлайн',status:'Вільні місця'},
       {active:true,name:'Супервізія для військових психологів',meta:'Фокус на травмі та бойовому стресі',status:'За запитом'}
-    ]);
+    ];
+  const anns = anR.status === 'fulfilled' && Array.isArray(anR.value)
+    ? anR.value.filter(a => a && a.text && a.state !== 'hidden') : null;
+
+  const upcoming = (anns || []).filter(a => !isPast(a)).sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+  const past = (anns || []).filter(a => isPast(a) && !a.banner_only)
+    .sort((a, b) => (b.date || b.done_at || '').localeCompare(a.date || a.done_at || ''));
+
+  if(anns){
+    top.innerHTML = upcoming.map(a => {
+      const href = a.banner_only ? url(a.link) : '#season';
+      const body = `<span class="pip"></span><span>${esc(a.text)}${a.date ? ' · ' + esc(fmt(a.date)) : ''}</span>`;
+      if(!href) return `<div class="bar">${body}</div>`;
+      const ext = /^https?:/i.test(href) ? ' target="_blank" rel="noopener"' : '';
+      const arr = esc(a.reg ? (a.btn || 'Попередній запис') : 'Деталі');
+      return `<a href="${esc(href)}"${ext}${a.reg ? ' class="reg"' : ''}>${body}<span class="arr">${arr} →</span></a>`;
+    }).join('');
   }
+  showTop();
+
+  const evItem = e => {
+    const action = e.link
+      ? `<a class="o-reg" href="${e.link}" target="_blank" rel="noopener">${e.btn||'Реєстрація'}</a>`
+      : e.status ? `<span class="o-status">${e.status}</span>`
+      : `<a class="o-reg" href="${TG}" target="_blank" rel="noopener">Записатися</a>`;
+    return `<li><div><div class="o-nm">${e.name}</div><div class="o-mt">${e.meta||''}</div></div>${action}</li>`;
+  };
+  const annItem = (a, done) => {
+    const reg = url(a.reg);
+    const action = done ? '<span class="o-status o-done">Завершено</span>'
+      : reg ? `<a class="o-reg" href="${esc(reg)}" target="_blank" rel="noopener">${esc(a.btn || 'Попередній запис')}</a>`
+      : '<span></span>';
+    return `<li${done ? ' class="done"' : ''}><div><div class="o-nm">${esc(a.text)}</div><div class="o-mt">${esc(fmt(a.date || a.done_at))}</div></div>${action}</li>`;
+  };
+  const active = events.filter(e => e.active !== false);
+  const current = active.map(evItem).concat(upcoming.filter(a => !a.banner_only).map(a => annItem(a, false)));
+  list.innerHTML = (current.length ? current.join('')
+      : '<li><div class="o-nm" style="opacity:.7">Наразі активних наборів немає. Слідкуйте за оновленнями.</div></li>')
+    + past.map(a => annItem(a, true)).join('');
 })();
 </script>
 </body>
