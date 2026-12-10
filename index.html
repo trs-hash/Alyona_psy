@@ -33,7 +33,6 @@ h1,h2,h3,.display{font-family:'Fraunces',serif;font-weight:400;letter-spacing:-.
 .ann{background:var(--forest);color:#eaf0ec}
 .ann a,.ann .bar{display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap;text-align:center;
   color:#eaf0ec;text-decoration:none;padding:11px 20px;font-size:.85rem;letter-spacing:.01em;transition:background .2s}
-.ann.pending{visibility:hidden}
 .ann>*+*{border-top:1px solid rgba(158,197,176,.22)}
 .ann a:hover{background:var(--forest-soft)}
 .ann .pip{width:6px;height:6px;border-radius:50%;background:#9ec5b0;flex:0 0 auto;animation:blink 2.4s ease-in-out infinite}
@@ -192,13 +191,7 @@ footer .f-soc a:hover{color:var(--forest)}
 </head>
 <body>
 
-<div class="ann pending" id="top">
-  <a href="#season">
-    <span class="pip"></span>
-    <span>Відкрито набір на групову супервізію — сезон 2026/2027</span>
-    <span class="arr">Деталі →</span>
-  </a>
-</div>
+<div class="ann" id="top"></div>
 
 <nav id="nav">
   <div class="wrap">
@@ -430,8 +423,6 @@ document.querySelectorAll('.reveal').forEach(el => io.observe(el));
   const list = document.getElementById('events-list');
   const top = document.getElementById('top');
   const TG = 'https://t.me/olena.maksymiak';
-  const showTop = () => top.classList.remove('pending');
-  setTimeout(showTop, 2500);
   const MONTHS = ['січня','лютого','березня','квітня','травня','червня','липня','серпня','вересня','жовтня','листопада','грудня'];
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const url = u => /^(https?:\/\/|#)/i.test(u || '') ? u : '';
@@ -463,7 +454,6 @@ document.querySelectorAll('.reveal').forEach(el => io.observe(el));
       return `<a href="${esc(href)}"${ext}${a.reg ? ' class="reg"' : ''}>${body}<span class="arr">${arr} →</span></a>`;
     }).join('');
   }
-  showTop();
 
   const evItem = e => {
     const action = e.link
